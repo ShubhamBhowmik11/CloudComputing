@@ -1,0 +1,107 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Template for creating S3
+
+Parameters:
+  CustomBucketName: 
+   Type: String
+   Default: mystore0204
+   Description: Give the custom bucket name
+
+Resources:
+ mys3bucket:
+  Type: AWS::S3::Bucket
+  Properties:
+    BucketName: !Ref CustomBucketName
+    versioningConfiguration:
+     status: Suspended
+
+MyVPC:
+   Type: AWS::EC2::VPC
+   Properties:
+     CidrBlock: 10.0.0.0/16
+     EnableDnsSupport: true
+     EnableDnsHostnames: true
+     Tags:
+       - Key: name 
+         Value: MyVPC 
+
+MyInternetGateway:
+   Type: AWS::EC2::InternetGateway
+   Properties:
+     Tags:
+       - Key: name
+         Value: MyInternetGateway
+
+AttachGateWay:
+   Type: AWS::EC2::VPCGatewayAttachment
+   Properties:
+     VpcId: !Ref MyVPC
+     InternetGatewayId: !Ref MyInternetGateway
+
+MyPublicSubnet:
+   Type: AWS::EC2::Subnet
+   Properties:
+     VpcId: !Ref MyVPC
+     CidrBlock: 10.0.1.0/24
+     MapPublicIpOnLaunch: true
+     AvailabilityZone: !Select [0, !GetAZs '']
+
+MyRouteTable:
+   Type: AWS::EC2::RouteTable
+   Properties:
+     VpcId: !Ref MyVPC
+     Tags:
+       - Key: name
+         Value: MyPublicRouteTable
+
+MyRoute:
+   Type: AWS::EC2::Route
+   Properties:
+     RouteTableId: !Ref MyRouteTable
+     DestinationCidrBlock: 0.0.0.0/0
+     GatewayId: !Ref MyInternetGateway
+
+SubnetRouteTableAssociation:
+   Type: AWS::EC2::SubnetRouteTableAssociation
+   Properties:
+     SubnetId: !Ref MyPublicSubnet
+     RouteTableId: !Ref MyRouteTable
+
+
+ MySecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow SSH and HTTP access
+      VpcId: !Ref MyVPC
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: 0.0.0.0/0 
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0 
+      SecurityGroupEgress:
+        - IpProtocol: -1
+          CidrIp: 0.0.0.0/0
+
+      
+ myLinuxServer:
+  Type: AWS::EC2::Instance
+  Properties:
+   InstanceType: t2.micro
+   ImageId: ami-00a929b66ede0de6
+   SubnetId: !Ref MyPublicSubnet
+   SecurityGroupIds:
+     - !Ref MySecurityGroup
+   Placement: 
+     AvailabilityZone: us-east-1a
+
+Outputs:
+  OutputKey:
+    Value: !GetAtt mys3bucket.Arn
+
+  InstanceKey:
+    Value: !Ref myLinuxServer
+
